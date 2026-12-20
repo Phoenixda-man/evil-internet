@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Runtime Base64 Decoder</title>
+</head>
+<body>
+  <input type="text" id="queryInput" placeholder="Enter saved query...">
+  <button onclick="loadEncodedData()">Load & Decode</button>
+  <pre id="output"></pre>
+
+  <script>
+    async function loadEncodedData() {
+      const rawQuery = document.getElementById('queryInput').value;
+      const output = document.getElementById('output');
+      
+      // Match the folder naming convention used by the GitHub Action
+      const folderName = rawQuery.toLowerCase().replace(/[^a-z0-9]/g, '_');
+      const filePath = `./data/${folderName}/result.b64`;
+
+      output.textContent = 'Fetching encoded file...';
+
+      try {
+        const response = await fetch(filePath);
+        if (!response.ok) throw new Error('Folder or file not found yet.');
+
+        const base64Text = await response.text();
+        
+        // Decode Base64 back to UTF-8 JSON string at runtime
+        const decodedJson = decodeURIComponent(escape(atob(base64Text.trim())));
+        output.textContent = JSON.stringify(JSON.parse(decodedJson), null, 2);
+      } catch (err) {
+        output.textContent = 'Error: ' + err.message;
+      }
+    }
+  </script>
+</body>
+</html>
