@@ -1,0 +1,40 @@
+name: Fetch and Encode Query Data
+
+on:
+  workflow_dispatch:
+    inputs:
+      query:
+        description: 'Search query to fetch and encode'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-data:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Fetch, Base64-encode, and organize into folder
+        env:
+          SEARCH_QUERY: ${{ github.event.inputs.query }}
+        run: |
+          # Create a safe folder name from the query
+          FOLDER_NAME=$(echo "$SEARCH_QUERY" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9]/_/g')
+          mkdir -p "data/$FOLDER_NAME"
+
+          # Fetch data on GitHub's server and encode to Base64
+          ENCODED_QUERY=$(python3 -c "import urllib.parse; print(urllib.parse.quote('''$SEARCH_QUERY'''))")
+          curl -s "https://wikipedia.org{ENCODED_QUERY}&limit=5&format=json" \
+            | base64 -w 0 > "data/$FOLDER_NAME/result.b64"
+
+      - name: Commit and push encoded file
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@https://github.com"
+          git add data/
+          git commit -m "Add encoded data for query" || exit 0
+          git push
